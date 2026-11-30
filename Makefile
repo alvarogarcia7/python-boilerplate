@@ -11,6 +11,14 @@ include makefiles/hypothesis.mk
 help: list-targets ## Show available targets
 .PHONY: help
 
+all: test ## Run everything (same as test)
+.PHONY: all
+
+clean: ## Remove tool caches
+	rm -rf .pytest_cache .mypy_cache .ruff_cache
+	find . -path ./.venv -prune -o -name __pycache__ -type d -exec rm -rf {} +
+.PHONY: clean
+
 install-githooks: check-uv ## Install git hooks
 	uv run pre-commit install
 .PHONY: install-githooks
