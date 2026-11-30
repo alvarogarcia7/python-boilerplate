@@ -117,7 +117,10 @@ class TestGameMoveProperties(unittest.TestCase):
         self.assertIn("wins!!", message)
         self.assertEqual(player.position, 63)
 
-    @given(start=st.integers(min_value=0, max_value=62), overshoot=st.integers(min_value=1, max_value=62))
+    @given(
+        start=st.integers(min_value=0, max_value=62),
+        overshoot=st.integers(min_value=1, max_value=62),
+    )
     def test_overshooting_63_bounces_back(self, start: int, overshoot: int) -> None:
         game = Game(PlayerRepository())
         player = Player("bouncer", start)

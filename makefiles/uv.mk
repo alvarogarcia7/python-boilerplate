@@ -6,11 +6,6 @@ check-uv:
 	@command -v uv >/dev/null 2>&1 || (echo "uv is not installed. Please install it from https://astral.sh/uv" && exit 1)
 .PHONY: check-uv
 
-# Sync dependencies and create virtual environment
-sync: check-uv ## Sync dependencies and create virtual environment
-	uv sync
-.PHONY: sync
-
 install: check-uv ## Install only production dependencies (no dev deps)
 	uv sync --no-dev
 .PHONY: install

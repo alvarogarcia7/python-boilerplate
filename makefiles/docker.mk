@@ -1,6 +1,6 @@
 # This Makefile provides targets for Docker-related tasks
 
-DOCKER_COMPOSE:=docker-compose
+DOCKER_COMPOSE:=docker compose
 SERVICE_NAME:=app
 
 up: ## Start Docker containers

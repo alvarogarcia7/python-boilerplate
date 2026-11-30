@@ -18,11 +18,11 @@ verify-makefiles-exist: ## Verify all expected makefiles exist
 	@echo "✓ All expected makefiles exist"
 .PHONY: verify-makefiles-exist
 
-# Check that makefiles are readable and contain valid make syntax
+# Check that makefiles parse: a dry run of each file fails on syntax errors
 verify-makefiles-readable: verify-makefiles-exist ## Verify makefiles are readable
 	@for file in $(MAKEFILES); do \
-		if ! grep -q . "$$file" 2>/dev/null; then \
-			echo "ERROR: Cannot read makefile: $$file"; \
+		if ! make -n -f "$$file" >/dev/null 2>&1; then \
+			echo "ERROR: Cannot parse makefile: $$file"; \
 			exit 1; \
 		fi; \
 	done
@@ -32,7 +32,7 @@ verify-makefiles-readable: verify-makefiles-exist ## Verify makefiles are readab
 # Check that main Makefile includes all expected makefiles
 verify-main-includes: verify-makefiles-exist ## Verify main Makefile includes all modules
 	@for file in $(MAKEFILES); do \
-		if ! grep -q "include $$file" Makefile; then \
+		if ! grep -qxF "include $$file" Makefile; then \
 			echo "ERROR: Main Makefile does not include: $$file"; \
 			exit 1; \
 		fi; \
@@ -40,27 +40,27 @@ verify-main-includes: verify-makefiles-exist ## Verify main Makefile includes al
 	@echo "✓ Main Makefile includes all modular makefiles"
 .PHONY: verify-main-includes
 
-# Check that all .PHONY declarations exist
+# Check that every target has a .PHONY declaration (variables are not targets)
 verify-phony-declarations: verify-makefiles-readable ## Verify .PHONY declarations
-	@for file in $(MAKEFILES); do \
-		if grep -q "^[a-zA-Z0-9_-]*:" "$$file"; then \
-			grep "^[a-zA-Z0-9_-]*:" "$$file" | cut -d: -f1 | while read target; do \
-				if ! grep -q "\.PHONY: .*$$target" "$$file"; then \
-					echo "WARNING: Target '$$target' in $$file not declared as .PHONY"; \
-				fi; \
-			done; \
-		fi; \
-	done
+	@status=0; \
+	for file in $(ALL_MAKEFILES); do \
+		phony=$$(grep '^\.PHONY:' "$$file" | sed 's/^\.PHONY://' | tr ' ' '\n'); \
+		for target in $$(grep -E '^[a-zA-Z0-9_-]+:' "$$file" | grep -v ':=' | cut -d: -f1); do \
+			if ! echo "$$phony" | grep -qx "$$target"; then \
+				echo "ERROR: Target '$$target' in $$file not declared as .PHONY"; \
+				status=1; \
+			fi; \
+		done; \
+	done; \
+	exit $$status
 	@echo "✓ .PHONY declarations verified"
 .PHONY: verify-phony-declarations
 
 # Verify that no duplicate targets exist across makefiles
 verify-no-duplicates: verify-makefiles-readable ## Verify no duplicate targets
 	@targets=""; \
-	for file in $(MAKEFILES); do \
-		if [ -f "$$file" ]; then \
-			targets="$$targets $$(grep '^[a-zA-Z0-9_-]*:' $$file | cut -d: -f1)"; \
-		fi; \
+	for file in $(ALL_MAKEFILES); do \
+		targets="$$targets $$(grep -E '^[a-zA-Z0-9_-]+:' $$file | grep -v ':=' | cut -d: -f1)"; \
 	done; \
 	duplicates=$$(printf '%s\n' $$targets | sort | uniq -d); \
 	if [ -n "$$duplicates" ]; then \
@@ -72,7 +72,7 @@ verify-no-duplicates: verify-makefiles-readable ## Verify no duplicate targets
 
 # Test that all targets from modular makefiles are accessible
 verify-targets-accessible: verify-main-includes ## Verify targets are accessible from root
-	@targets=$$(grep -h "^[a-zA-Z0-9_-]*:" $(MAKEFILES) | grep -v "^[A-Z_]*:=" | cut -d: -f1 | sort -u); \
+	@targets=$$(grep -h -E '^[a-zA-Z0-9_-]+:' $(MAKEFILES) | grep -v ':=' | cut -d: -f1 | sort -u); \
 	for target in $$targets; do \
 		if ! make -n $$target >/dev/null 2>&1; then \
 			echo "ERROR: Target '$$target' not accessible from repository root"; \

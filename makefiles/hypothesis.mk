@@ -14,7 +14,3 @@ test-hypothesis-verbose: check-uv ## Run Hypothesis property tests verbosely
 hypothesis-stats: check-uv ## Run Hypothesis property tests and show generation statistics
 	uv run pytest $(HYPOTHESIS_TESTS) --hypothesis-show-statistics
 .PHONY: hypothesis-stats
-
-typecheck-hypothesis: check-uv ## Typecheck the Hypothesis property tests with mypy (strict)
-	uv run mypy $(HYPOTHESIS_TESTS) --strict --warn-unreachable --warn-return-any --disallow-untyped-calls
-.PHONY: typecheck-hypothesis
