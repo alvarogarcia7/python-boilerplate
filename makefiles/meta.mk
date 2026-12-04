@@ -1,5 +1,5 @@
 # This Makefile provides meta targets for verifying the integrity and structure
-# of the build system itself
+# of the build system itself. The checks live in scripts/verify-makefiles.sh.
 
 MAKEFILES_DIR := makefiles
 # Dynamically discover all .mk files in makefiles directory (excluding meta.mk itself)
@@ -7,79 +7,36 @@ MAKEFILES := $(filter-out $(MAKEFILES_DIR)/meta.mk, $(wildcard $(MAKEFILES_DIR)/
 # Also include the top-level Makefile for verification
 ALL_MAKEFILES := Makefile $(MAKEFILES)
 
+VERIFY_MAKEFILES := scripts/verify-makefiles.sh
+
 # Check that all expected makefiles exist
 verify-makefiles-exist: ## Verify all expected makefiles exist
-	@for file in $(MAKEFILES); do \
-		if [ ! -f "$$file" ]; then \
-			echo "ERROR: Missing makefile: $$file"; \
-			exit 1; \
-		fi; \
-	done
-	@echo "✓ All expected makefiles exist"
+	@$(VERIFY_MAKEFILES) exist
 .PHONY: verify-makefiles-exist
 
-# Check that makefiles are readable and contain valid make syntax
+# Check that makefiles parse: a dry run of each file fails on syntax errors
 verify-makefiles-readable: verify-makefiles-exist ## Verify makefiles are readable
-	@for file in $(MAKEFILES); do \
-		if ! grep -q . "$$file" 2>/dev/null; then \
-			echo "ERROR: Cannot read makefile: $$file"; \
-			exit 1; \
-		fi; \
-	done
-	@echo "✓ All makefiles are readable"
+	@$(VERIFY_MAKEFILES) readable
 .PHONY: verify-makefiles-readable
 
 # Check that main Makefile includes all expected makefiles
 verify-main-includes: verify-makefiles-exist ## Verify main Makefile includes all modules
-	@for file in $(MAKEFILES); do \
-		if ! grep -q "include $$file" Makefile; then \
-			echo "ERROR: Main Makefile does not include: $$file"; \
-			exit 1; \
-		fi; \
-	done
-	@echo "✓ Main Makefile includes all modular makefiles"
+	@$(VERIFY_MAKEFILES) includes
 .PHONY: verify-main-includes
 
-# Check that all .PHONY declarations exist
+# Check that every target has a .PHONY declaration
 verify-phony-declarations: verify-makefiles-readable ## Verify .PHONY declarations
-	@for file in $(MAKEFILES); do \
-		if grep -q "^[a-zA-Z0-9_-]*:" "$$file"; then \
-			grep "^[a-zA-Z0-9_-]*:" "$$file" | cut -d: -f1 | while read target; do \
-				if ! grep -q "\.PHONY: .*$$target" "$$file"; then \
-					echo "WARNING: Target '$$target' in $$file not declared as .PHONY"; \
-				fi; \
-			done; \
-		fi; \
-	done
-	@echo "✓ .PHONY declarations verified"
+	@$(VERIFY_MAKEFILES) phony
 .PHONY: verify-phony-declarations
 
 # Verify that no duplicate targets exist across makefiles
 verify-no-duplicates: verify-makefiles-readable ## Verify no duplicate targets
-	@targets=""; \
-	for file in $(MAKEFILES); do \
-		if [ -f "$$file" ]; then \
-			targets="$$targets $$(grep '^[a-zA-Z0-9_-]*:' $$file | cut -d: -f1)"; \
-		fi; \
-	done; \
-	duplicates=$$(printf '%s\n' $$targets | sort | uniq -d); \
-	if [ -n "$$duplicates" ]; then \
-		echo "ERROR: Duplicate targets found: $$duplicates"; \
-		exit 1; \
-	fi
-	@echo "✓ No duplicate targets across makefiles"
+	@$(VERIFY_MAKEFILES) duplicates
 .PHONY: verify-no-duplicates
 
 # Test that all targets from modular makefiles are accessible
 verify-targets-accessible: verify-main-includes ## Verify targets are accessible from root
-	@targets=$$(grep -h "^[a-zA-Z0-9_-]*:" $(MAKEFILES) | grep -v "^[A-Z_]*:=" | cut -d: -f1 | sort -u); \
-	for target in $$targets; do \
-		if ! make -n $$target >/dev/null 2>&1; then \
-			echo "ERROR: Target '$$target' not accessible from repository root"; \
-			exit 1; \
-		fi; \
-	done; \
-	echo "✓ All targets from modular makefiles are accessible"
+	@$(VERIFY_MAKEFILES) accessible
 .PHONY: verify-targets-accessible
 
 # List all available targets with their help text
