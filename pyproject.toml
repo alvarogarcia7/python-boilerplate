@@ -17,8 +17,6 @@ dev = [
     "hypothesis>=6.111.0",
     "pre-commit>=3.8.0",
     "ruff==0.14.14",
-    "pre-commit>=3.8.0",
-    "ruff==0.14.14"
 ]
 
 [tool.mypy]
