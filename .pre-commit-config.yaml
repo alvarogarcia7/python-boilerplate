@@ -1,5 +1,9 @@
 # See https://pre-commit.com for more information
 # See https://pre-commit.com/hooks.html for more hooks
+# Install both hook types, so the commit-msg policy check runs locally too
+default_install_hook_types: [pre-commit, commit-msg]
+# Hooks without their own `stages` run only before the commit, not again at commit-msg
+default_stages: [pre-commit]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
@@ -22,10 +26,12 @@ repos:
         name: MyPy Typecheck
         entry: make typecheck
         language: system
+        pass_filenames: false
       - id: unittest
         name: Python Unit Tests
         entry: make test-python
         language: system
+        pass_filenames: false
       - id: commit-policy-author
         name: Commit policy (author allow-list)
         entry: uv run python scripts/check_commit_policy.py --identity
