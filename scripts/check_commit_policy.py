@@ -27,15 +27,15 @@ class PolicyError(Exception):
     """The policy file itself is unusable; the check cannot run."""
 
 
-def unquote(value):
+def unquote(value: str) -> str:
     value = value.rstrip("\r\n").strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
         return value[1:-1]
     return value
 
 
-def read_env_file(path):
-    values = {}
+def read_env_file(path: str) -> dict[str, str]:
+    values: dict[str, str] = {}
     if not os.path.isfile(path):
         return values
     with open(path, encoding="utf-8") as env_file:
@@ -46,8 +46,8 @@ def read_env_file(path):
     return values
 
 
-def expand_entry(entry, env_values):
-    def replace(match):
+def expand_entry(entry: str, env_values: dict[str, str]) -> str:
+    def replace(match: re.Match[str]) -> str:
         name = match.group(1) or match.group(2)
         value = env_values.get(name) or os.environ.get(name, "")
         if not value:
@@ -59,11 +59,11 @@ def expand_entry(entry, env_values):
     return ENV_REF_RE.sub(replace, entry)
 
 
-def load_allowed(policy_path):
+def load_allowed(policy_path: str) -> set[str]:
     if not os.path.isfile(policy_path):
         raise PolicyError(f"policy file {policy_path} is missing")
     env_values = read_env_file(os.path.join(os.path.dirname(policy_path), ".env"))
-    allowed = set()
+    allowed: set[str] = set()
     with open(policy_path, encoding="utf-8") as policy:
         for line in policy:
             raw = line.split("#", 1)[0].strip()
@@ -74,15 +74,15 @@ def load_allowed(policy_path):
     return allowed
 
 
-def git(*args):
+def git(*args: str) -> str:
     return subprocess.run(
         ["git", *args], check=True, capture_output=True, text=True
     ).stdout
 
 
-def commits_in_range(base, head):
+def commits_in_range(base: str, head: str) -> list[tuple[str, str, str]]:
     shas = git("rev-list", "--reverse", head, "--not", base).split()
-    commits = []
+    commits: list[tuple[str, str, str]] = []
     for sha in shas:
         author_email, _, message = git("show", "-s", "--format=%ae%n%B", sha).partition(
             "\n"
@@ -91,7 +91,7 @@ def commits_in_range(base, head):
     return commits
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -107,7 +107,7 @@ def main():
         print(f"commit-policy: check failed: {error}", file=sys.stderr)
         return 2
 
-    failures = []
+    failures: list[str] = []
     for sha, author_email, message in commits:
         if author_email.lower() not in allowed:
             failures.append(
