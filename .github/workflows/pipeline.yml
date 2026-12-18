@@ -45,3 +45,39 @@ jobs:
 
     - name: Run Typecheck
       run: make typecheck
+
+  commit-policy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code (full history)
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Work out the commit range and policy source
+      env:
+        EVENT: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        PUSH_AFTER: ${{ github.event.after }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        set -euo pipefail
+        if [ "$EVENT" = "pull_request" ]; then
+          base="$PR_BASE"; head="$PR_HEAD"
+        elif [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+          base="$PUSH_BEFORE"; head="$PUSH_AFTER"
+        else
+          # New branch: check only the commits not already on the default branch.
+          base="$(git rev-parse "origin/$DEFAULT_BRANCH")"; head="$PUSH_AFTER"
+        fi
+        echo "COMMIT_BASE=$base" >> "$GITHUB_ENV"
+        echo "COMMIT_HEAD=$head" >> "$GITHUB_ENV"
+        # Read the allow-list from the base, never from the commits being checked:
+        # otherwise a change could add its own author to the list.
+        git show "$base:.commit-policy" > "$RUNNER_TEMP/commit-policy"
+
+    - name: Check commit policy
+      run: |
+        python3 scripts/check_commit_policy.py "$COMMIT_BASE" "$COMMIT_HEAD" --policy "$RUNNER_TEMP/commit-policy"
