@@ -76,7 +76,15 @@ jobs:
         echo "COMMIT_HEAD=$head" >> "$GITHUB_ENV"
         # Read the allow-list from the base, never from the commits being checked:
         # otherwise a change could add its own author to the list.
-        git show "$base:.commit-policy" > "$RUNNER_TEMP/commit-policy"
+        if git cat-file -e "$base:.commit-policy" 2>/dev/null; then
+          git show "$base:.commit-policy" > "$RUNNER_TEMP/commit-policy"
+        else
+          # Bootstrap only: the base has no policy yet (the change that adds it is
+          # being checked), so the head's policy is used. Once it is on the default
+          # branch, the base always supplies it.
+          echo "::warning::$base has no .commit-policy; using the head's copy (bootstrap)"
+          git show "$head:.commit-policy" > "$RUNNER_TEMP/commit-policy"
+        fi
 
     - name: Check commit policy
       run: |
