@@ -91,14 +91,73 @@ def commits_in_range(base: str, head: str) -> list[tuple[str, str, str]]:
     return commits
 
 
+AUTHOR_RE = re.compile(r"<([^<>]*)>")
+
+
+def identity_email() -> str:
+    """Return the author email git will use for the next commit (env var or config)."""
+    ident = git("var", "GIT_AUTHOR_IDENT").strip()
+    match = AUTHOR_RE.search(ident)
+    if not match:
+        raise PolicyError(f"cannot read the author identity from git: {ident!r}")
+    return match.group(1)
+
+
+def report(failures: list[str]) -> int:
+    if failures:
+        print("commit-policy: violations found:", file=sys.stderr)
+        for failure in failures:
+            print(f"  - {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("base")
-    parser.add_argument("head")
+    parser.add_argument("base", nargs="?")
+    parser.add_argument("head", nargs="?")
     parser.add_argument("--policy", default=".commit-policy")
+    parser.add_argument(
+        "--identity",
+        action="store_true",
+        help="pre-commit mode: check the author email of the commit about to be made",
+    )
+    parser.add_argument(
+        "--message",
+        metavar="PATH",
+        help="commit-msg mode: check the commit message file at PATH for trailers",
+    )
     args = parser.parse_args()
+
+    if args.identity:
+        try:
+            allowed = load_allowed(args.policy)
+            email = identity_email()
+        except (PolicyError, subprocess.CalledProcessError, OSError) as error:
+            print(f"commit-policy: check failed: {error}", file=sys.stderr)
+            return 2
+        if email.lower() not in allowed:
+            return report([f"author {email} is not listed in {args.policy}"])
+        print(f"commit-policy: author {email} allowed")
+        return 0
+
+    if args.message is not None:
+        try:
+            with open(args.message, encoding="utf-8") as message_file:
+                message = message_file.read()
+        except OSError as error:
+            print(f"commit-policy: check failed: {error}", file=sys.stderr)
+            return 2
+        if TRAILER_RE.search(message):
+            return report(["message contains a Co-Authored-By trailer"])
+        return 0
+
+    if args.base is None or args.head is None:
+        parser.error(
+            "BASE and HEAD are required unless --identity or --message is given"
+        )
 
     try:
         allowed = load_allowed(args.policy)
@@ -117,11 +176,7 @@ def main() -> int:
             failures.append(f"{sha[:10]}: message contains a Co-Authored-By trailer")
 
     if failures:
-        print("commit-policy: violations found:", file=sys.stderr)
-        for failure in failures:
-            print(f"  - {failure}", file=sys.stderr)
-        return 1
-
+        return report(failures)
     print(f"commit-policy: {len(commits)} commit(s) checked, all allowed")
     return 0
 
