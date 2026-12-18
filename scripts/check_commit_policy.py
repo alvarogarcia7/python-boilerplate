@@ -51,7 +51,9 @@ def expand_entry(entry, env_values):
         name = match.group(1) or match.group(2)
         value = env_values.get(name) or os.environ.get(name, "")
         if not value:
-            raise PolicyError(f"policy entry '{entry}' uses ${name}, which is not set in .env or the environment")
+            raise PolicyError(
+                f"policy entry '{entry}' uses ${name}, which is not set in .env or the environment"
+            )
         return value
 
     return ENV_REF_RE.sub(replace, entry)
@@ -73,20 +75,26 @@ def load_allowed(policy_path):
 
 
 def git(*args):
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True
+    ).stdout
 
 
 def commits_in_range(base, head):
     shas = git("rev-list", "--reverse", head, "--not", base).split()
     commits = []
     for sha in shas:
-        author_email, _, message = git("show", "-s", "--format=%ae%n%B", sha).partition("\n")
+        author_email, _, message = git("show", "-s", "--format=%ae%n%B", sha).partition(
+            "\n"
+        )
         commits.append((sha, author_email.strip(), message))
     return commits
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("base")
     parser.add_argument("head")
     parser.add_argument("--policy", default=".commit-policy")
@@ -102,7 +110,9 @@ def main():
     failures = []
     for sha, author_email, message in commits:
         if author_email.lower() not in allowed:
-            failures.append(f"{sha[:10]}: author {author_email} is not listed in {args.policy}")
+            failures.append(
+                f"{sha[:10]}: author {author_email} is not listed in {args.policy}"
+            )
         if TRAILER_RE.search(message):
             failures.append(f"{sha[:10]}: message contains a Co-Authored-By trailer")
 
