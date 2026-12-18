@@ -26,3 +26,15 @@ repos:
         name: Python Unit Tests
         entry: make test-python
         language: system
+      - id: commit-policy-author
+        name: Commit policy (author allow-list)
+        entry: uv run python scripts/check_commit_policy.py --identity
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: commit-policy-message
+        name: Commit policy (no Co-Authored-By trailer)
+        entry: uv run python scripts/check_commit_policy.py --message
+        language: system
+        stages: [commit-msg]
