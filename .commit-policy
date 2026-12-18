@@ -1,0 +1,6 @@
+# Commit policy allow-list: one author email per line.
+# Commits whose author email is not listed here fail the commit-policy check.
+# $NAME and ${NAME} are read from .env beside this file, then from the environment,
+# so the address itself stays out of git. Set GIT_AUTHOR_EMAIL in .env (gitignored)
+# or export it before pushing.
+$GIT_AUTHOR_EMAIL
