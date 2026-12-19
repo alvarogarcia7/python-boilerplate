@@ -1,11 +1,11 @@
 # This Makefile provides meta targets for verifying the integrity and structure
 # of the build system itself. The checks live in scripts/verify-makefiles.sh.
 
-MAKEFILES_DIR := makefiles
+MODULE_DIR := makefiles
 # Dynamically discover all .mk files in makefiles directory (excluding meta.mk itself)
-MAKEFILES := $(filter-out $(MAKEFILES_DIR)/meta.mk, $(wildcard $(MAKEFILES_DIR)/*.mk))
+MODULE_MAKEFILES := $(filter-out $(MODULE_DIR)/meta.mk, $(wildcard $(MODULE_DIR)/*.mk))
 # Also include the top-level Makefile for verification
-ALL_MAKEFILES := Makefile $(MAKEFILES)
+ALL_MAKEFILES := Makefile $(MODULE_MAKEFILES)
 
 VERIFY_MAKEFILES := scripts/verify-makefiles.sh
 
@@ -39,6 +39,11 @@ verify-targets-accessible: verify-main-includes ## Verify targets are accessible
 	@$(VERIFY_MAKEFILES) accessible
 .PHONY: verify-targets-accessible
 
+# Check that make prints no 'overriding recipe' warnings (a target defined twice)
+verify-no-recipe-warnings: verify-makefiles-readable ## Verify make prints no overriding-recipe warnings
+	@$(VERIFY_MAKEFILES) warnings
+.PHONY: verify-no-recipe-warnings
+
 # List all available targets with their help text
 list-targets: ## List all available make targets
 	@echo "Available targets:"; \
@@ -50,6 +55,6 @@ list-targets: ## List all available make targets
 .PHONY: list-targets
 
 # Run all verification checks
-verify-all: verify-makefiles-exist verify-makefiles-readable verify-main-includes verify-phony-declarations verify-no-duplicates verify-targets-accessible ## Run all makefile verification checks
+verify-all: verify-makefiles-exist verify-makefiles-readable verify-main-includes verify-phony-declarations verify-no-duplicates verify-targets-accessible verify-no-recipe-warnings ## Run all makefile verification checks
 	@echo "✓ All makefile verifications passed"
 .PHONY: verify-all
